@@ -16,7 +16,7 @@ def local(env,start):
 if __name__=='__main__':
     for k in ['FUYAO_API_KEY','DEEPSEEK_API_KEY']:
         if not os.getenv(k):os.environ[k]=getpass.getpass(k+' (Enter to skip): ').strip()
-    with make_server('127.0.0.1',8766,local) as http:
-        print('http://127.0.0.1:8766')
-        threading.Timer(.7,lambda:webbrowser.open('http://127.0.0.1:8766')).start()
+    with make_server('127.0.0.1',8767,local) as http:
+        print('http://127.0.0.1:8767')
+        threading.Timer(.7,lambda:webbrowser.open('http://127.0.0.1:8767')).start()
         http.serve_forever()

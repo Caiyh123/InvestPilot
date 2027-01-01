@@ -23,11 +23,11 @@ def query(args):
     if args.get('action')=='plan':
         key=os.environ.get('DEEPSEEK_API_KEY')
         if not key:return {'error':'模型未配置'}
-        system='仅将年报任务转成 JSON。格式 {"codes":["002594.SZ","300750.SZ"],"metrics":["rev","profit"],"year":2025}。比亚迪002594.SZ，宁德时代300750.SZ，贵州茅台600519.SH，五粮液000858.SZ，同花顺300033.SZ，平安银行000001.SZ。仅列目标提到的公司。rev营业收入，profit归母净利润，增长是否同步取两者。只问一项只列一项。若有多个年份取2025。提到上轮时参考上轮摘要。不要返回任何其他文字。'
+        system='规划年报工具，仅返回 JSON。格式 {"codes":["002594.SZ","300750.SZ"],"metrics":["rev","profit"],"year":2025,"modules":["margin"]}。比亚迪002594.SZ，宁德时代300750.SZ，贵州茅台600519.SH，五粮液000858.SZ，同花顺300033.SZ，平安银行000001.SZ。仅列目标提到的公司。rev营业收入，profit归母净利润，增长是否同步取两者。只问一项只列一项。若有多个年份取2025。提到上轮时参考上轮摘要。质量分析取营收和归母。现金流或扣非同时取归母作对照。modules 按目标选择有必要的分析工具，可为空，margin 归母净利率需两指标，trend 两年复合增长仅2025年，core 扣非核对与 cash 经营现金流核对仅支持比亚迪和宁德时代且需要归母。明确要求的模块必须包含。不得输出建议、数字结论或其他文字。'
         inp=json.dumps({'目标':str(args['q'])[:160],'上轮':str(args.get('prior',''))[:220]},ensure_ascii=False)
         x=send('https://api.deepseek.com/chat/completions',key,dict(model='deepseek-v4-flash',thinking={'type':'disabled'},max_tokens=150,response_format={'type':'json_object'},messages=[dict(role='system',content=system),dict(role='user',content=inp)]))
         p=json.loads(x['choices'][0]['message']['content'])
-        return dict(metrics=p['metrics'],codes=p['codes'],year=p['year'],tokens=int(x['usage']['total_tokens']))
+        return dict(modules=p.get('modules',[]),metrics=p['metrics'],codes=p['codes'],year=p['year'],tokens=int(x['usage']['total_tokens']))
     return {'error':'未知工具'}
 
 def app(env,start_response):
@@ -42,7 +42,7 @@ def app(env,start_response):
         return done(dict(lock=not local,finance=valid and bool(os.getenv('FUYAO_API_KEY')),model=valid and bool(os.getenv('DEEPSEEK_API_KEY'))))
     if env['REQUEST_METHOD']!='POST' or not valid:return done({},'403 Forbidden')
     if local:
-        if env.get('HTTP_ORIGIN')!='http://127.0.0.1:8766' or env.get('HTTP_HOST')!='127.0.0.1:8766':return done({},'403 Forbidden')
+        if env.get('HTTP_ORIGIN')!='http://127.0.0.1:8767' or env.get('HTTP_HOST')!='127.0.0.1:8767':return done({},'403 Forbidden')
     elif not hmac.compare_digest(token.encode(),env.get('HTTP_X_REVIEW','').encode()):return done({},'403 Forbidden')
     try:
         n=int(env.get('CONTENT_LENGTH') or 0)
