@@ -1,6 +1,6 @@
-# InvestPilot 3.0 · 年报研究室
+# InvestPilot 3.1 · 年报研究室
 
-[备用体验 V2.0](https://investpilot-fy27-lab.artisticduck12.chatgpt.site/) · [部署](DEPLOY.md) · [AI 使用与测试记录](Verification.md)
+[线上产品](https://investpilot-orcin.vercel.app/) · [源码仓库](https://github.com/Caiyh123/InvestPilot) · [备用体验 V2.0](https://investpilot-fy27-lab.artisticduck12.chatgpt.site/) · [部署](DEPLOY.md) · [AI 使用与测试记录](Verification.md)
 
 面向复核业绩的个人研究者。先判断两项指标是否同向，再比较两家公司增速差，最后核对原始字段。把研究范围限定在年报，是为了让每个数字都能独立复算。同比同向不代表增长质量相同，也不能说明因果。
 

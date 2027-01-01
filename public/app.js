@@ -40,6 +40,7 @@ const tools={
  write:{label:'生成带出处的简报',run(){
  s.lines=s.calc.result.map(({c,rates,text},i)=>company(c)+' [E'+(i+1)+'] '+s.year+' 年 '+s.metrics.map(m=>title[m]+'同比 '+pct(rates[m])).join('，')+'。'+text).concat(s.calc.comparison)
  for(const k of s.modules)s.lines.push(...s.extras[k].map((t,i)=>company(s.codes[i])+' [E'+(i+1)+'] '+t))
+ if(s.modules.includes('trend'))s.lines.sort((a,b)=>Number(b.includes('两年复合增速'))-Number(a.includes('两年复合增速')))
  s.lines.push('解释边界：同比差不能证明变动原因。经营现金流为合并口径，归母利润仅归属于母公司股东。')
  }}
 }
@@ -124,7 +125,7 @@ function source(c,i){
  return '[E'+(i+1)+'] '+company(c)+' '+c+' · '+(b?.pdf?'2025 年报 · '+b.date+' · 表内单位'+(b.unit===1?'元':'千元'):'无预置原文')+(s.live?' · 扶摇 FY / CNY（仅所选营收或归母）'+(b?.pdf?' 已核对':' 单一来源'):'')
 }
 function download(){
- let text=['# '+s.year+' 年报研究','合并口径 · 人民币元 · 2023 / 2024 / 2025',s.planner,s.warn,s.reason,...s.lines,...s.modules.map(k=>why[k]),'扣非及经营现金流仅来自公开年报。归母净利率为归母净利润 ÷ 营业收入。复合增速 = (√(2025 金额 ÷ 2023 金额) − 1) × 100%。','同比 = (本期 ÷ 上期 − 1) × 100%，差值按未舍入值计算。历史表现不代表未来。']
+ let text=['# '+s.year+' 年报研究','合并口径 · 人民币元 · 2023 / 2024 / 2025',s.planner,s.warn,s.reason,...(s.modules.includes('trend')?['## 2023—2025 年两年复合增长率及单年对照']:[]),...s.lines,...s.modules.map(k=>why[k]),'扣非及经营现金流仅来自公开年报。归母净利率为归母净利润 ÷ 营业收入。复合增速 = (√(2025 金额 ÷ 2023 金额) − 1) × 100%。','同比 = (本期 ÷ 上期 − 1) × 100%，差值按未舍入值计算。历史表现不代表未来。']
  s.codes.forEach((c,i)=>text.push(source(c,i),catalog[c]?.pdf?reportUrl(c):'',s.times[c],...allFields().map(m=>title[m]+' '+fields[m]+' '+s.data[c][m].join(' / '))))
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text.join('\n\n')],{type:'text/markdown'}));a.download='InvestPilot-'+s.year+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
@@ -132,7 +133,7 @@ function draw(){
  for(let k of ['make','fresh','remove','q'])$(k).disabled=busy
  document.querySelectorAll('#samples button,#auth input').forEach(x=>x.disabled=busy)
  $('history').replaceChildren()
- db.forEach(t=>{let b=document.createElement('button');b.disabled=busy;b.className=t===s?'chosen':'';b.textContent=(t.lines?'✓ ':t.error?'! ':'○ ')+t.codes.map(company).join(' / ')+' · '+t.year+' · '+t.metrics.map(m=>m==='rev'?'营收':'利润').join('与');b.onclick=()=>load(t);$('history').append(b)})
+ db.forEach(t=>{let b=document.createElement('button');b.disabled=busy;b.className=t===s?'chosen':'';b.textContent=(t.lines?'✓ ':t.error?'! ':'○ ')+t.codes.map(company).join(' / ')+' · '+(t.modules.includes('trend')?'2023–25 复合':t.year)+' · '+t.metrics.map(m=>m==='rev'?'营收':'利润').join('与');b.onclick=()=>load(t);$('history').append(b)})
  $('output').innerHTML='';$('catalog').innerHTML=''
  $('memory').textContent=s?.prior||'追问时保留最近一份简报摘要，最多 220 字。'
  $('sources').innerHTML='<small>合并年报 · 人民币元<br>归母指归属于上市公司股东的净利润。</small>'
@@ -171,9 +172,11 @@ function draw(){
 function overview(){
  const signs=s.calc.result.map(x=>x.rates)
  const names=s.codes.map(company)
+ const trend=s.modules.includes('trend')
+ const headline=trend?'<h2>2023—2025 年 · 两年复合增长率</h2>'+s.codes.map((c,i)=>'<div class="insight"><b>'+company(c)+' [E'+(i+1)+']</b>'+s.metrics.map(m=>'<div class="row">'+title[m]+'<strong>'+pct(compound(s.data[c][m][0],s.data[c][m][2]))+'</strong></div>').join('')+'</div>').join('')+'<small>按 2025 年金额与 2023 年金额之比开平方后减一。下方单年同比以 2024 年为基期。</small>':''
  const head=s.metrics.length===2?signs.map((r,i)=>names[i]+(![r.rev,r.profit].every(Number.isFinite)?'基期不可比':r.rev>0&&r.profit<0?'增收、利润下降':r.rev>0&&r.profit>0?'收入与利润双增':r.rev<0&&r.profit<0?'收入与利润双降':r.rev<0&&r.profit>0?'收入下降、利润增长':'有指标持平')).join('，'):names.join('与')+'的'+title[s.metrics[0]]+'同比表现'
  const scale=Math.max(1,...signs.flatMap(r=>Object.values(r).map(Math.abs)))
  const rows=s.metrics.map(m=>'<h3>'+title[m]+'同比</h3>'+signs.map((r,i)=>'<div class="compare"><button data-e="'+i+'">'+names[i]+' [E'+(i+1)+']</button><div class="axis"><i style="background:'+(r[m]<0?'#b85321':'#118373')+';left:'+(50+Math.min(0,r[m])/scale*50)+'%;width:'+Math.abs(r[m])/scale*50+'%"></i></div><b>'+pct(r[m])+'</b></div>').join('')).join('')
- return '<div class="card lead"><div class="row"><span class="tag">研究结论　/　FY '+s.year+'</span><small>点击公司查看证据</small></div><h2>'+head+'</h2>'+rows+'<p>'+s.calc.comparison.join('<br>')+'</p>'+(s.reason?'<div class="insight">'+s.reason+'</div>':'')+(s.modules.includes('cash')?'<div class="insight"><b>现金流与利润是否同步？</b>'+s.codes.map((c,i)=>'<div>'+company(c)+' [E'+(i+1)+']　'+s.extras.cash[i]+'</div>').join('')+'<small>经营现金流按合并口径计量。若增速差异明显，可继续查阅存货、应收和应付项目。</small></div>':'')+'<small>中心为零，各行共用增速刻度。同比变化不能解释原因。</small>'+(s.limited?'<p class="warn">缺少扣非及现金流交叉信息。</p>':'')+(s.warn?'<p class="warn">'+esc(s.warn)+' · 已改用年报</p>':'')+'</div>'
+ return '<div class="card lead"><div class="row"><span class="tag">研究结论　/　FY '+s.year+'</span><small>点击公司查看证据</small></div>'+headline+'<h2>'+(trend?'2025 年同比对照 · ':'')+head+'</h2>'+rows+'<p>'+s.calc.comparison.join('<br>')+'</p>'+(s.reason?'<div class="insight">'+s.reason+'</div>':'')+(s.modules.includes('cash')?'<div class="insight"><b>现金流与利润是否同步？</b>'+s.codes.map((c,i)=>'<div>'+company(c)+' [E'+(i+1)+']　'+s.extras.cash[i]+'</div>').join('')+'<small>经营现金流按合并口径计量。若增速差异明显，可继续查阅存货、应收和应付项目。</small></div>':'')+'<small>中心为零，各行共用增速刻度。同比变化不能解释原因。</small>'+(s.limited?'<p class="warn">缺少扣非及现金流交叉信息。</p>':'')+(s.warn?'<p class="warn">'+esc(s.warn)+' · 已改用年报</p>':'')+'</div>'
 }
 load(db[0])
